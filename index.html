@@ -23,9 +23,16 @@
   .tab-btn:hover { background:#dcd9d1; color:#333; }
   .tab-btn.active { background:#1f7a5c; color:#fff; box-shadow:0 2px 8px rgba(31,122,92,.25); }
 
-  .admin-bar { display:flex; gap:8px; justify-content:center; align-items:center; margin-top:12px; font-size:13px; flex-wrap:wrap; }
-  #admin-status { color:#666; }
-  body.is-admin #admin-status { color:#1f7a5c; font-weight:700; }
+  /* 管理员登录移到右上角 */
+  .admin-bar {
+    position:fixed; top:16px; right:16px; z-index:50;
+    display:flex; gap:8px; align-items:center;
+    font-size:13px; flex-wrap:wrap; justify-content:flex-end;
+    max-width:calc(100vw - 32px);
+  }
+  #admin-status { color:#1f7a5c; font-weight:700; background:rgba(255,255,255,.85);
+                  padding:3px 8px; border-radius:6px; }
+  #admin-status[hidden] { display:none; }
 
   .view { display:none; }
   .view.active { display:block; }
@@ -169,7 +176,8 @@
   .modal-error { color:#c0392b; font-size:13px; min-height:18px; margin-top:8px; }
 
   @media (max-width:560px) {
-    body { padding:18px 12px 50px; }
+    body { padding:46px 12px 50px; }
+    .admin-bar { top:10px; right:10px; }
     .card { padding:16px; }
     .rp-grid { grid-template-columns:repeat(2,1fr); }
     .player-grid-head, .player-row { grid-template-columns:30px 1fr 86px 60px; gap:6px; }
@@ -180,6 +188,13 @@
 </style>
 </head>
 <body>
+
+<!-- 右上角管理员登录 -->
+<div class="admin-bar">
+  <span id="admin-status" hidden></span>
+  <button class="btn btn-sm btn-primary" id="admin-btn">管理员登录</button>
+</div>
+
 <div class="wrap">
 
   <header>
@@ -188,15 +203,9 @@
 
     <nav class="tabs">
       <button class="tab-btn active" data-view="records">对局记录</button>
-      <button class="tab-btn" data-view="stats">选手统计</button>
-      <button class="tab-btn" data-view="admin">管理员录入</button>
+      <button class="tab-btn" data-view="stats">数据统计</button>
+      <button class="tab-btn admin-only" data-view="admin">管理员录入</button>
     </nav>
-
-    <div class="admin-bar">
-      <span id="admin-status">加载中…</span>
-      <button class="btn btn-sm btn-ghost" id="refresh-btn">刷新</button>
-      <button class="btn btn-sm btn-primary" id="admin-btn">管理员登录</button>
-    </div>
   </header>
 
   <!-- ==================== 页 1：对局记录 ==================== -->
@@ -207,10 +216,10 @@
     </section>
   </div>
 
-  <!-- ==================== 页 2：选手统计 ==================== -->
+  <!-- ==================== 页 2：数据统计 ==================== -->
   <div class="view" id="view-stats">
     <section class="card">
-      <h2>选手统计 <span class="count">点击表头可排序</span></h2>
+      <h2>数据统计 <span class="count">点击表头可排序</span></h2>
       <div class="stats-controls">
         <label for="stats-year">年份筛选</label>
         <select id="stats-year"></select>
@@ -239,14 +248,12 @@
   <!-- ==================== 页 3：管理员录入 ==================== -->
   <div class="view" id="view-admin">
 
-    <!-- 未登录提示 -->
     <section class="card admin-placeholder" id="admin-login-prompt">
       <h2>管理员录入</h2>
       <p>此页面用于管理玩家及添加/编辑对局记录。<br>请先登录管理员账号。</p>
       <button class="btn btn-primary" id="admin-prompt-login-btn">管理员登录</button>
     </section>
 
-    <!-- 登录后可见 -->
     <div id="admin-panel" class="admin-only">
 
       <!-- 玩家管理 -->
@@ -352,6 +359,9 @@
 
   /* ==================== 页签切换 ==================== */
   function switchView(view) {
+    if (view === 'admin' && !isAdmin()) {
+      view = 'records';
+    }
     currentView = view;
     document.querySelectorAll('.view').forEach((v) => {
       v.classList.toggle('active', v.id === 'view-' + view);
@@ -371,8 +381,21 @@
   function renderAdminUI() {
     const admin = isAdmin();
     document.body.classList.toggle('is-admin', admin);
-    $('#admin-status').textContent = admin ? `🔓 管理员：${session.user.email}` : '👁 只读模式';
+
+    const statusEl = $('#admin-status');
+    if (admin) {
+      statusEl.textContent = `🔓 管理员：${session.user.email}`;
+      statusEl.hidden = false;
+    } else {
+      statusEl.textContent = '';
+      statusEl.hidden = true;
+    }
+
     $('#admin-btn').textContent = admin ? '退出管理' : '管理员登录';
+
+    if (!admin && currentView === 'admin') {
+      switchView('records');
+    }
   }
 
   function openLogin() { $('#login-modal').hidden = false; $('#login-error').textContent = ''; $('#login-email').focus(); }
@@ -396,7 +419,6 @@
     session = null;
     renderAdminUI();
     renderAll();
-    if (currentView === 'admin') switchView('records');
   }
 
   /* ==================== 数据读取 ==================== */
@@ -807,7 +829,6 @@
       filtered = state.records.filter((r) => String(r.time || '').slice(0, 4) === yearFilter);
     }
 
-    // 按时间正序排（旧→新），用于计算连续一位
     const chrono = [...filtered].sort((a, b) => {
       const ta = a.time || '', tb = b.time || '';
       if (ta !== tb) return ta.localeCompare(tb);
@@ -852,7 +873,6 @@
     });
   }
 
-  /* 排序：无场次玩家始终排在最后 */
   function sortStats(stats) {
     const dir = sortDir === 'asc' ? 1 : -1;
     const key = sortKey;
@@ -936,12 +956,10 @@
 
   /* ==================== 事件绑定 ==================== */
   function bindEvents() {
-    // 页签切换
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
 
-    // 管理员登录/退出
     $('#admin-btn').addEventListener('click', () => isAdmin() ? doLogout() : openLogin());
     $('#admin-prompt-login-btn').addEventListener('click', openLogin);
 
@@ -956,9 +974,6 @@
       if (e.key === 'Escape' && !$('#login-modal').hidden) closeLogin();
     });
 
-    $('#refresh-btn').addEventListener('click', async () => { await fetchData(); renderAll(); });
-
-    // 玩家管理
     $('#add-player-btn').addEventListener('click', addPlayer);
     $('#new-player').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addPlayer(); } });
     $('#player-chips').addEventListener('click', (e) => {
@@ -966,13 +981,11 @@
       if (btn && isAdmin()) removePlayer(btn.dataset.player);
     });
 
-    // 对局表单
     $('#record-form').addEventListener('submit', handleSubmit);
     $('#cancel-btn').addEventListener('click', resetForm);
     $('#players-inputs').addEventListener('change', (e) => { if (e.target.matches('select.p-name')) refreshSelectAvailability(); });
     $('#players-inputs').addEventListener('input', (e) => { if (e.target.matches('.p-score')) updateScoreTotal(); });
 
-    // 记录操作
     $('#records-box').addEventListener('click', (e) => {
       const btn = e.target.closest('button[data-act]');
       if (!btn || !isAdmin()) return;
@@ -981,13 +994,11 @@
       else if (btn.dataset.act === 'del') deleteRecord(id);
     });
 
-    // 年份筛选
     $('#stats-year').addEventListener('change', (e) => {
       selectedYear = e.target.value;
       renderStats();
     });
 
-    // 统计表排序
     $('#stats-table thead').addEventListener('click', (e) => {
       const th = e.target.closest('th.sortable');
       if (!th) return;
