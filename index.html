@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niurouwan Mahjong League</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:28px 16px 70px; background:#f4f1ea; color:#2c2c2c; line-height:1.55;
+         font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:920px; margin:0 auto; }
+  header { text-align:center; margin-bottom:22px; }
+  header h1 { font-size:24px; margin:0 0 6px; }
+  header .sub { margin:0; font-size:13px; color:#8a8a8a; }
+  .admin-bar { display:flex; gap:8px; justify-content:center; align-items:center; margin-top:12px; font-size:13px; flex-wrap:wrap; }
+  #admin-status { color:#666; }
+  body.is-admin #admin-status { color:#1f7a5c; font-weight:700; }
+
+  .card { background:#fff; border-radius:14px; padding:20px 22px; margin-bottom:18px; box-shadow:0 2px 12px rgba(0,0,0,.06); }
+  .card h2 { margin:0 0 16px; font-size:15px; color:#1f7a5c; font-weight:700; display:flex; align-items:center; gap:8px; }
+  .card h2 .count { font-size:12px; color:#aaa; font-weight:400; }
+
+  .field { margin-bottom:16px; }
+  .field label { display:block; font-size:13px; color:#666; margin-bottom:7px; font-weight:500; }
+  .hint { font-size:12px; color:#a0a0a0; font-weight:400; }
+  .hint.warn { color:#c0392b; }
+
+  input[type=text],input[type=number],input[type=date],input[type=email],input[type=password],select {
+    width:100%; padding:9px 12px; border:1px solid #e0ddd6; border-radius:8px; font-size:14px;
+    background:#fdfcfa; color:#2c2c2c; font-family:inherit; transition:.15s;
+  }
+  select { cursor:pointer; }
+  input:focus,select:focus { outline:none; border-color:#1f7a5c; background:#fff; box-shadow:0 0 0 3px rgba(31,122,92,.12); }
+
+  body:not(.is-admin) .admin-only { display:none !important; }
+
+  .player-add-row { display:flex; gap:8px; margin-bottom:14px; }
+  .player-add-row input { flex:1; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; background:#f0f7f4; color:#1f7a5c;
+          border:1px solid #d9ebe3; border-radius:20px; padding:4px 6px 4px 12px; font-size:13px; max-width:100%; }
+  .chip span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .chip-x { border:none; background:transparent; color:#7fb3a1; width:20px; height:20px; border-radius:50%;
+            font-size:15px; line-height:1; padding:0; display:inline-flex; align-items:center; justify-content:center;
+            cursor:pointer; flex:none; }
+  .chip-x:hover { background:#d9ebe3; color:#c0392b; }
+
+  /* ---- 对局表单：东南西北 + 玩家 / 最终点数 / 连庄数 ---- */
+  .player-grid-head {
+    display:grid;
+    grid-template-columns:34px 1fr 130px 80px;
+    gap:10px; align-items:center;
+    margin-bottom:8px;
+    font-size:12px; color:#888; font-weight:600;
+    padding:0 2px;
+  }
+  .player-grid-head .col-num { text-align:center; }
+
+  .player-row {
+    display:grid;
+    grid-template-columns:34px 1fr 130px 80px;
+    gap:10px; align-items:center;
+    margin-bottom:9px;
+  }
+  .seat-no {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:30px; height:30px; border-radius:50%;
+    background:#f0efeb; color:#888;
+    font-size:13px; font-weight:700;
+  }
+  .player-row .p-score,
+  .player-row .p-renchan { text-align:center; }
+
+  .score-total { margin-top:12px; font-size:13px; font-weight:600; padding:8px 12px; border-radius:8px; text-align:center;
+                 font-variant-numeric:tabular-nums; background:#f5f4f1; color:#8a8a8a; transition:.15s; }
+  .score-total.ok { background:#e8f6ef; color:#1f7a5c; }
+  .score-total.bad { background:#fdeaea; color:#c0392b; }
+
+  .form-actions { display:flex; gap:10px; margin-top:4px; align-items:center; flex-wrap:wrap; }
+  .form-error { color:#c0392b; font-size:13px; line-height:1.4; flex:1; min-width:0;
+                word-break:break-word; font-weight:500; }
+
+  .btn { border:none; border-radius:8px; padding:9px 18px; font-size:14px; font-family:inherit; cursor:pointer; transition:.15s; }
+  .btn-primary { background:#1f7a5c; color:#fff; }
+  .btn-primary:hover { background:#186349; }
+  .btn-ghost { background:#f0efeb; color:#555; }
+  .btn-ghost:hover { background:#e6e4de; }
+  .btn-danger { background:#fdeaea; color:#c0392b; }
+  .btn-danger:hover { background:#fbdada; }
+  .btn-sm { padding:5px 12px; font-size:13px; }
+
+  .record { border:1px solid #f0eee9; border-radius:10px; padding:12px 14px; margin-bottom:10px; background:#fdfcfa; }
+  .record:last-child { margin-bottom:0; }
+  .record-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; flex-wrap:wrap; }
+  .record-info { display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; }
+  .record-time { font-size:13px; color:#999; font-variant-numeric:tabular-nums; }
+  .record-actions { display:flex; gap:6px; }
+
+  .rp-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .rp { display:flex; align-items:center; gap:6px; background:#fff; border:1px solid #f2f0eb;
+        border-radius:8px; padding:8px 9px; min-width:0; }
+  .rp-name { flex:1; min-width:0; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .rp-renchan { flex:none; font-size:11px; font-weight:700; padding:1px 5px; border-radius:4px;
+                background:#fff4d6; color:#b8860b; }
+  .rp-renchan.zero { background:#f5f4f1; color:#bbb; }
+  .rp-score { flex:none; font-size:13px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .rank-badge { flex:none; width:34px; text-align:center; font-size:11px; font-weight:700; padding:2px 0; border-radius:5px; }
+  .rank-1 { background:#fff4d6; color:#b8860b; }
+  .rank-2 { background:#eef3f8; color:#4a6fa5; }
+  .rank-3 { background:#f3ece4; color:#8a6d3b; }
+  .rank-4 { background:#fdeaea; color:#c0392b; }
+
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th,td { padding:10px 12px; text-align:center; border-bottom:1px solid #f2f0eb; white-space:nowrap; }
+  thead th { background:#faf9f6; color:#7d7d7d; font-size:12.5px; font-weight:600; }
+  tbody tr:last-child td { border-bottom:none; }
+  tbody tr:hover { background:#fafdfb; }
+  .name-cell { font-weight:600; }
+  .muted { color:#bbb; font-size:12px; }
+  .rate-1 { color:#b8860b; font-weight:700; }
+  .rate-4 { color:#c0392b; font-weight:700; }
+  .score-cell { font-variant-numeric:tabular-nums; font-weight:600; }
+
+  /* 可排序表头 */
+  thead th.sortable { cursor:pointer; user-select:none; transition:color .15s; }
+  thead th.sortable:hover { color:#1f7a5c; }
+  thead th.sort-active { color:#1f7a5c; background:#f0f7f4; }
+  .sort-arrow { display:inline-block; font-size:10px; margin-left:3px; min-width:10px; }
+
+  .empty { text-align:center; color:#b5b5b5; font-size:13px; padding:22px 0; margin:0; }
+  .empty.small { padding:10px 0; }
+  .data-actions { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+
+  /* 登录弹层 */
+  .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; z-index:100; padding:16px; }
+  .modal-backdrop[hidden] { display:none; }
+  .modal { background:#fff; border-radius:14px; padding:24px; width:100%; max-width:380px; box-shadow:0 12px 40px rgba(0,0,0,.2); }
+  .modal h3 { margin:0 0 16px; font-size:16px; color:#1f7a5c; }
+  .modal .field { margin-bottom:14px; }
+  .modal .form-actions { justify-content:flex-end; }
+  .modal-error { color:#c0392b; font-size:13px; min-height:18px; margin-top:8px; }
+
+  @media (max-width:560px) {
+    body { padding:18px 12px 50px; }
+    .card { padding:16px; }
+    .rp-grid { grid-template-columns:repeat(2,1fr); }
+    .player-grid-head, .player-row { grid-template-columns:30px 1fr 86px 60px; gap:6px; }
+    .seat-no { width:26px; height:26px; font-size:12px; }
+    header h1 { font-size:20px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>🀄 Niurouwan Mahjong League</h1>
+    <p class="sub">记录每场对局 · 自动统计一位率 / 四位率 / 最高点数 / 最高连庄 / 最高连续一位</p>
+    <div class="admin-bar">
+      <span id="admin-status">加载中…</span>
+      <button class="btn btn-sm btn-ghost" id="refresh-btn">刷新</button>
+      <button class="btn btn-sm btn-primary" id="admin-btn">管理员登录</button>
+    </div>
+  </header>
+
+  <!-- 玩家管理（仅管理员可见） -->
+  <section class="card admin-only">
+    <h2>玩家管理 <span class="count" id="player-count"></span></h2>
+    <div class="player-add-row">
+      <input type="text" id="new-player" placeholder="输入玩家 ID" maxlength="20" autocomplete="off">
+      <button class="btn btn-primary" id="add-player-btn">添加</button>
+    </div>
+    <div class="chips" id="player-chips"></div>
+  </section>
+
+  <!-- 添加 / 编辑对局（仅管理员可见） -->
+  <section class="card admin-only">
+    <h2 id="form-title">添加对局记录</h2>
+    <form id="record-form">
+      <div class="field">
+        <label for="time">对局日期</label>
+        <input type="date" id="time" required>
+      </div>
+      <div class="field">
+        <label>本场玩家与最终点数 <span class="hint">（点数最高 = 一位，最低 = 四位；点数须为 100 的倍数）</span></label>
+        <div class="player-grid-head">
+          <span></span>
+          <span>玩家</span>
+          <span class="col-num">最终点数</span>
+          <span class="col-num">连庄数</span>
+        </div>
+        <div id="players-inputs"></div>
+        <div class="score-total" id="score-total"></div>
+        <p class="hint warn" id="form-hint" hidden></p>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary" id="submit-btn">保存记录</button>
+        <button type="button" class="btn btn-ghost" id="cancel-btn" hidden>取消编辑</button>
+        <span class="form-error" id="form-error"></span>
+      </div>
+    </form>
+  </section>
+
+  <!-- 记录列表 -->
+  <section class="card">
+    <h2>对局记录 <span class="count" id="record-count"></span></h2>
+    <div id="records-box"></div>
+  </section>
+
+  <!-- 统计 -->
+  <section class="card">
+    <h2>选手统计 <span class="count">点击表头可排序</span></h2>
+    <div class="table-wrap">
+      <table id="stats-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th class="sortable" data-sort="id">选手 ID<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="games">总场次<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="firstRate">一位率<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="fourthRate">四位率<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="best">最高点数<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="maxRenchan">最高连庄<span class="sort-arrow"></span></th>
+            <th class="sortable" data-sort="maxFirstStreak">最高连续一位场数<span class="sort-arrow"></span></th>
+          </tr>
+        </thead>
+        <tbody id="stats-body"></tbody>
+      </table>
+    </div>
+    <p class="empty" id="stats-empty">暂无统计数据</p>
+  </section>
+
+</div>
+
+<!-- 管理员登录弹层 -->
+<div class="modal-backdrop" id="login-modal" hidden>
+  <div class="modal">
+    <h3>管理员登录</h3>
+    <div class="field">
+      <label for="login-email">邮箱</label>
+      <input type="email" id="login-email" placeholder="admin@example.com" autocomplete="username">
+    </div>
+    <div class="field">
+      <label for="login-password">密码</label>
+      <input type="password" id="login-password" placeholder="密码" autocomplete="current-password">
+    </div>
+    <div class="modal-error" id="login-error"></div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" id="login-cancel">取消</button>
+      <button class="btn btn-primary" id="login-submit">登录</button>
+    </div>
+  </div>
+</div>
+
+<!-- Supabase JS SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ★★★ 替换成你自己的 Supabase 配置 ★★★ */
+  const SUPABASE_URL = 'https://kxtjjtwrvrvlmmmfnvaw.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_3kb6iGYwWyqn-oDS0szPTQ_CVQZ5bjb';
+  /* ★★★★★★★★★★★★★★★★★★★★★★★★★★★★★★ */
+
+  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const PLAYER_SLOTS = 4;
+  const REQUIRED_TOTAL = 100000;
+  const MIN_HIGH_SCORE = 30000;
+  const SCORE_STEP = 100;
+  const SEATS = ['东', '南', '西', '北'];
+
+  let state = { players: [], records: [] };
+  let editingId = null;
+  let session = null;
+
+  // 统计表排序状态
+  let sortKey = 'games';
+  let sortDir = 'desc';
+
+  const $ = (s) => document.querySelector(s);
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const genId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const pad = (n) => String(n).padStart(2, '0');
+  const todayString = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+  const sumScores = (ps) => ps.reduce((s, p) => s + Number(p.score), 0);
+  const isAdmin = () => !!session;
+
+  /* ==================== 认证 ==================== */
+  async function refreshSession() {
+    const { data } = await supabase.auth.getSession();
+    session = data.session || null;
+    renderAdminUI();
+  }
+
+  function renderAdminUI() {
+    const admin = isAdmin();
+    document.body.classList.toggle('is-admin', admin);
+    $('#admin-status').textContent = admin ? `🔓 管理员：${session.user.email}` : '👁 只读模式';
+    $('#admin-btn').textContent = admin ? '退出管理' : '管理员登录';
+  }
+
+  function openLogin() { $('#login-modal').hidden = false; $('#login-error').textContent = ''; $('#login-email').focus(); }
+  function closeLogin() { $('#login-modal').hidden = true; $('#login-password').value = ''; }
+
+  async function doLogin() {
+    const email = $('#login-email').value.trim();
+    const password = $('#login-password').value;
+    if (!email || !password) { $('#login-error').textContent = '请填写邮箱和密码'; return; }
+    $('#login-error').textContent = '';
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) { $('#login-error').textContent = error.message; return; }
+    closeLogin();
+    await refreshSession();
+    renderAll();
+  }
+
+  async function doLogout() {
+    if (!confirm('确定退出管理员模式吗？')) return;
+    await supabase.auth.signOut();
+    session = null;
+    renderAdminUI();
+    renderAll();
+  }
+
+  /* ==================== 数据读取 ==================== */
+  async function fetchData() {
+    const [pRes, rRes] = await Promise.all([
+      supabase.from('players').select('name').order('created_at', { ascending: true }),
+      supabase.from('records').select('*').order('played_date', { ascending: false })
+    ]);
+
+    if (pRes.error) { console.error(pRes.error); alert('加载玩家失败：' + pRes.error.message); }
+    if (rRes.error) { console.error(rRes.error); alert('加载记录失败：' + rRes.error.message); }
+
+    state.players = (pRes.data || []).map((p) => p.name);
+    state.records = (rRes.data || []).map((r) => ({
+      id: r.id,
+      time: r.played_date,
+      createdAt: r.created_at || '',
+      players: (r.players || []).map((p) => ({
+        id: p.id,
+        score: Number(p.score),
+        maxRenchan: Number(p.maxRenchan) || 0
+      }))
+    }));
+  }
+
+  /* ==================== 玩家管理 ==================== */
+  async function addPlayer() {
+    const input = $('#new-player');
+    const name = input.value.trim();
+    if (!name) { alert('请输入玩家 ID'); return; }
+    if (state.players.includes(name)) { alert(`玩家「${name}」已存在。`); input.select(); return; }
+
+    const { error } = await supabase.from('players').insert({ name });
+    if (error) { alert('添加失败：' + error.message); return; }
+
+    input.value = '';
+    await fetchData();
+    renderAll();
+    input.focus();
+  }
+
+  async function removePlayer(name) {
+    const used = state.records.some((r) => r.players.some((p) => p.id === name));
+    const msg = used
+      ? `「${name}」已有对局记录。\n删除该玩家后，历史记录仍会保留，统计表中仍会显示 TA。\n\n确定删除吗？`
+      : `确定删除玩家「${name}」吗？`;
+    if (!confirm(msg)) return;
+
+    const { error } = await supabase.from('players').delete().eq('name', name);
+    if (error) { alert('删除失败：' + error.message); return; }
+
+    await fetchData();
+    renderAll();
+  }
+
+  function renderPlayers() {
+    const box = $('#player-chips');
+    const countEl = $('#player-count');
+    if (state.players.length === 0) {
+      countEl.textContent = '';
+      box.innerHTML = '<p class="empty small">还没有玩家。</p>';
+      return;
+    }
+    countEl.textContent = `（共 ${state.players.length} 位）`;
+    box.innerHTML = state.players.map((p) => `
+      <span class="chip">
+        <span title="${escapeHtml(p)}">${escapeHtml(p)}</span>
+        <button type="button" class="chip-x" data-player="${escapeHtml(p)}" title="删除">×</button>
+      </span>
+    `).join('');
+  }
+
+  /* ==================== 对局表单 ==================== */
+  function buildPlayerInputs() {
+    const box = $('#players-inputs');
+    box.innerHTML = '';
+    for (let i = 0; i < PLAYER_SLOTS; i++) {
+      const row = document.createElement('div');
+      row.className = 'player-row';
+      row.innerHTML = `
+        <span class="seat-no">${SEATS[i]}</span>
+        <select class="p-name"></select>
+        <input type="number" class="p-score" placeholder="点数" inputmode="numeric">
+        <input type="number" class="p-renchan" placeholder="0" min="0" step="1" inputmode="numeric">
+      `;
+      box.appendChild(row);
+    }
+  }
+
+  function refreshSelects() {
+    document.querySelectorAll('#players-inputs select.p-name').forEach((sel) => {
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">选择玩家</option>' +
+        state.players.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+      if (cur && ![...sel.options].some((o) => o.value === cur)) {
+        const opt = document.createElement('option');
+        opt.value = cur; opt.textContent = cur; sel.appendChild(opt);
+      }
+      sel.value = cur;
+    });
+    refreshSelectAvailability();
+  }
+
+  function refreshSelectAvailability() {
+    const selects = [...document.querySelectorAll('#players-inputs select.p-name')];
+    const chosen = selects.map((s) => s.value).filter(Boolean);
+    selects.forEach((sel) => {
+      [...sel.options].forEach((opt) => {
+        if (!opt.value) return;
+        opt.disabled = chosen.includes(opt.value) && sel.value !== opt.value;
+      });
+    });
+  }
+
+  function setSelectValue(sel, value) {
+    if (!value) { sel.value = ''; return; }
+    if (![...sel.options].some((o) => o.value === value)) {
+      const opt = document.createElement('option');
+      opt.value = value; opt.textContent = value; sel.appendChild(opt);
+    }
+    sel.value = value;
+  }
+
+  function getScoreInputsState() {
+    let total = 0, filled = 0, maxScore = 0, nonStep = 0;
+    document.querySelectorAll('#players-inputs .p-score').forEach((inp) => {
+      const v = inp.value.trim();
+      if (v !== '' && Number.isFinite(Number(v))) {
+        const n = Number(v);
+        total += n; filled++;
+        if (n > maxScore) maxScore = n;
+        if (n % SCORE_STEP !== 0) nonStep++;
+      }
+    });
+    return { total, filled, maxScore, nonStep };
+  }
+
+  function updateScoreTotal() {
+    const el = $('#score-total');
+    if (!el) return;
+    const { total, filled, maxScore, nonStep } = getScoreInputsState();
+    let cls = '', text = `当前总点数：${total.toLocaleString()} / ${REQUIRED_TOTAL.toLocaleString()}`;
+
+    if (filled === PLAYER_SLOTS) {
+      const totalOk = total === REQUIRED_TOTAL;
+      const maxOk = maxScore >= MIN_HIGH_SCORE;
+      const stepOk = nonStep === 0;
+      if (totalOk && maxOk && stepOk) {
+        cls = 'ok';
+        text += '　✓ 通过核验';
+      } else {
+        cls = 'bad';
+        const parts = [];
+        if (!totalOk) {
+          const diff = REQUIRED_TOTAL - total;
+          parts.push(`${diff > 0 ? '总点数还差' : '总点数超出'} ${Math.abs(diff).toLocaleString()}`);
+        }
+        if (!maxOk) {
+          parts.push(`最高点数需 ≥ ${MIN_HIGH_SCORE.toLocaleString()}（当前 ${maxScore.toLocaleString()}）`);
+        }
+        if (!stepOk) {
+          parts.push(`有 ${nonStep} 位玩家点数不是 ${SCORE_STEP} 的倍数`);
+        }
+        text += '　' + parts.join('；');
+      }
+    } else {
+      cls = 'bad';
+      text += `　（已填 ${filled}/${PLAYER_SLOTS} 人）`;
+      if (nonStep > 0) text += `；有 ${nonStep} 位点数不是 ${SCORE_STEP} 的倍数`;
+    }
+    el.textContent = text;
+    el.className = 'score-total ' + cls;
+  }
+
+  function updateFormHint() {
+    const hint = $('#form-hint');
+    if (!hint) return;
+    if (state.players.length < PLAYER_SLOTS) {
+      hint.textContent = `至少需要 ${PLAYER_SLOTS} 位玩家才能记录对局（当前 ${state.players.length} 位）。`;
+      hint.hidden = false;
+    } else hint.hidden = true;
+  }
+
+  function resetForm() {
+    const t = $('#time'); if (t) t.value = todayString();
+    document.querySelectorAll('#players-inputs .p-score').forEach((el) => (el.value = ''));
+    document.querySelectorAll('#players-inputs .p-renchan').forEach((el) => (el.value = ''));
+    document.querySelectorAll('#players-inputs select.p-name').forEach((el) => (el.value = ''));
+    refreshSelectAvailability();
+    const err = $('#form-error'); if (err) err.textContent = '';
+    editingId = null;
+    const ft = $('#form-title'), sb = $('#submit-btn'), cb = $('#cancel-btn');
+    if (ft) ft.textContent = '添加对局记录';
+    if (sb) sb.textContent = '保存记录';
+    if (cb) cb.hidden = true;
+    updateScoreTotal();
+  }
+
+  /* ==================== 表单校验（全部内联提示，不弹窗） ==================== */
+  function validateForm() {
+    const errors = [];
+
+    const time = $('#time').value;
+    if (!time) errors.push('请选择对局日期');
+
+    if (state.players.length < PLAYER_SLOTS) {
+      errors.push(`至少需要 ${PLAYER_SLOTS} 位玩家`);
+    }
+
+    const rows = [...document.querySelectorAll('#players-inputs .player-row')];
+    const players = [];
+    let playersOk = true;
+    for (const row of rows) {
+      const id = row.querySelector('select.p-name').value;
+      const scoreStr = row.querySelector('.p-score').value.trim();
+      const rcStr = row.querySelector('.p-renchan').value.trim();
+
+      if (!id || scoreStr === '') {
+        errors.push('请为 4 位玩家都选择 ID 并填写点数');
+        playersOk = false;
+        break;
+      }
+      const score = Number(scoreStr);
+      if (!Number.isFinite(score)) {
+        errors.push(`玩家「${id}」的点数不是有效数字`);
+        playersOk = false;
+        break;
+      }
+      if (score % SCORE_STEP !== 0) {
+        errors.push(`玩家「${id}」的点数必须是 ${SCORE_STEP} 的倍数（当前 ${score.toLocaleString()}）`);
+        playersOk = false;
+        break;
+      }
+      let maxRenchan = 0;
+      if (rcStr !== '') {
+        maxRenchan = Number(rcStr);
+        if (!Number.isFinite(maxRenchan) || !Number.isInteger(maxRenchan) || maxRenchan < 0) {
+          errors.push(`玩家「${id}」的连庄数必须是非负整数`);
+          playersOk = false;
+          break;
+        }
+      }
+      players.push({ id, score, maxRenchan });
+    }
+
+    if (playersOk) {
+      if (new Set(players.map((p) => p.id)).size !== players.length) {
+        errors.push('同一场对局中玩家 ID 不能重复');
+      } else {
+        const total = sumScores(players);
+        if (total !== REQUIRED_TOTAL) {
+          const diff = REQUIRED_TOTAL - total;
+          errors.push(`总点数必须正好 ${REQUIRED_TOTAL.toLocaleString()}（当前 ${total.toLocaleString()}，${diff > 0 ? '还差' : '超出'} ${Math.abs(diff).toLocaleString()}）`);
+        }
+        const maxScore = Math.max(...players.map((p) => p.score));
+        if (maxScore < MIN_HIGH_SCORE) {
+          errors.push(`最高点数必须 ≥ ${MIN_HIGH_SCORE.toLocaleString()}（当前最高 ${maxScore.toLocaleString()}）`);
+        }
+      }
+    }
+
+    return { errors, players, time };
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    const errEl = $('#form-error');
+    const { errors, players, time } = validateForm();
+
+    if (errors.length > 0) {
+      errEl.textContent = errors.join('；');
+      return;
+    }
+    errEl.textContent = '';
+
+    const record = editingId
+      ? { id: editingId, played_date: time, players }
+      : { id: genId(), played_date: time, players };
+
+    const { error } = await supabase.from('records').upsert(record);
+    if (error) {
+      errEl.textContent = '保存失败：' + error.message;
+      return;
+    }
+
+    resetForm();
+    await fetchData();
+    renderAll();
+  }
+
+  function startEdit(id) {
+    const r = state.records.find((x) => x.id === id);
+    if (!r) return;
+    editingId = id;
+    $('#time').value = r.time;
+    const rows = [...document.querySelectorAll('#players-inputs .player-row')];
+    rows.forEach((row, i) => {
+      const sel = row.querySelector('select.p-name');
+      const p = r.players[i];
+      setSelectValue(sel, p ? p.id : '');
+      row.querySelector('.p-score').value = p ? p.score : '';
+      row.querySelector('.p-renchan').value = p ? (p.maxRenchan || 0) : '';
+    });
+    refreshSelectAvailability();
+    updateScoreTotal();
+    $('#form-title').textContent = '编辑对局记录';
+    $('#submit-btn').textContent = '保存修改';
+    $('#cancel-btn').hidden = false;
+    $('#form-error').textContent = '';
+    $('#record-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function deleteRecord(id) {
+    if (!confirm('确定删除这条对局记录吗？')) return;
+    const { error } = await supabase.from('records').delete().eq('id', id);
+    if (error) { alert('删除失败：' + error.message); return; }
+    if (editingId === id) resetForm();
+    await fetchData();
+    renderAll();
+  }
+
+  /* ==================== 渲染 ==================== */
+  function renderRecords() {
+    const box = $('#records-box');
+    const countEl = $('#record-count');
+    if (state.records.length === 0) {
+      countEl.textContent = '';
+      box.innerHTML = '<p class="empty">还没有记录。</p>';
+      return;
+    }
+    countEl.textContent = `（共 ${state.records.length} 场）`;
+    box.innerHTML = state.records.map((r) => {
+      const ranked = [...r.players].sort((a, b) => b.score - a.score);
+      const cells = ranked.map((p, i) => {
+        const rc = Number(p.maxRenchan) || 0;
+        return `
+          <div class="rp">
+            <span class="rank-badge rank-${i + 1}">${i + 1}位</span>
+            <span class="rp-name" title="${escapeHtml(p.id)}">${escapeHtml(p.id)}</span>
+            <span class="rp-renchan${rc > 0 ? '' : ' zero'}" title="最高连庄">连${rc}</span>
+            <span class="rp-score">${p.score.toLocaleString()}</span>
+          </div>
+        `;
+      }).join('');
+      return `
+        <div class="record">
+          <div class="record-head">
+            <div class="record-info">
+              <span class="record-time">${escapeHtml(r.time)}</span>
+            </div>
+            <div class="record-actions admin-only">
+              <button class="btn btn-sm btn-ghost" data-act="edit" data-id="${r.id}">编辑</button>
+              <button class="btn btn-sm btn-danger" data-act="del" data-id="${r.id}">删除</button>
+            </div>
+          </div>
+          <div class="rp-grid">${cells}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function computeStats() {
+    const map = new Map();
+    const ensure = (id) => {
+      let s = map.get(id);
+      if (!s) {
+        s = {
+          id, games: 0, first: 0, fourth: 0,
+          best: -Infinity, maxRenchan: 0,
+          maxFirstStreak: 0, _curFirstStreak: 0
+        };
+        map.set(id, s);
+      }
+      return s;
+    };
+    state.players.forEach(ensure);
+
+    // 按时间正序排（旧→新），用于计算连续一位
+    const chrono = [...state.records].sort((a, b) => {
+      const ta = a.time || '', tb = b.time || '';
+      if (ta !== tb) return ta.localeCompare(tb);
+      const ca = a.createdAt || '', cb = b.createdAt || '';
+      if (ca !== cb) return ca.localeCompare(cb);
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+    chrono.forEach((r) => {
+      const ranked = [...r.players].sort((a, b) => b.score - a.score);
+      if (ranked.length === 0) return;
+      const last = ranked.length - 1;
+      const winnerId = ranked[0].id;
+      const participantIds = new Set(r.players.map((p) => p.id));
+
+      ranked.forEach((p, i) => {
+        const s = ensure(p.id);
+        s.games++;
+        if (i === 0) s.first++;
+        if (i === last) s.fourth++;
+        if (p.score > s.best) s.best = p.score;
+        const pRc = Number(p.maxRenchan) || 0;
+        if (pRc > s.maxRenchan) s.maxRenchan = pRc;
+      });
+
+      // 连续一位：只更新本场参与者，未参与者保留个人连续状态
+      participantIds.forEach((pid) => {
+        const s = ensure(pid);
+        if (pid === winnerId) {
+          s._curFirstStreak++;
+          if (s._curFirstStreak > s.maxFirstStreak) {
+            s.maxFirstStreak = s._curFirstStreak;
+          }
+        } else {
+          s._curFirstStreak = 0;
+        }
+      });
+    });
+
+    return [...map.values()].map((s) => {
+      const { _curFirstStreak, ...rest } = s;
+      return rest;
+    });
+  }
+
+  /* 排序：无场次玩家始终排在最后 */
+  function sortStats(stats) {
+    const dir = sortDir === 'asc' ? 1 : -1;
+    const key = sortKey;
+
+    const valueOf = (s) => {
+      switch (key) {
+        case 'games': return s.games;
+        case 'firstRate': return s.games ? s.first / s.games : -1;
+        case 'fourthRate': return s.games ? s.fourth / s.games : -1;
+        case 'best': return s.games ? s.best : -Infinity;
+        case 'maxRenchan': return s.maxRenchan;
+        case 'maxFirstStreak': return s.maxFirstStreak;
+        default: return 0;
+      }
+    };
+
+    return [...stats].sort((a, b) => {
+      if (key === 'id') {
+        return a.id.localeCompare(b.id, 'zh-CN') * dir;
+      }
+      const aEmpty = a.games === 0;
+      const bEmpty = b.games === 0;
+      if (aEmpty && bEmpty) return a.id.localeCompare(b.id, 'zh-CN');
+      if (aEmpty) return 1;
+      if (bEmpty) return -1;
+
+      const va = valueOf(a), vb = valueOf(b);
+      if (va < vb) return -1 * dir;
+      if (va > vb) return 1 * dir;
+      return a.id.localeCompare(b.id, 'zh-CN');
+    });
+  }
+
+  function updateSortHeaders() {
+    document.querySelectorAll('#stats-table thead th.sortable').forEach((th) => {
+      const arrow = th.querySelector('.sort-arrow');
+      if (th.dataset.sort === sortKey) {
+        th.classList.add('sort-active');
+        arrow.textContent = sortDir === 'asc' ? '▲' : '▼';
+      } else {
+        th.classList.remove('sort-active');
+        arrow.textContent = '';
+      }
+    });
+  }
+
+  function renderStats() {
+    const stats = sortStats(computeStats());
+    const tbody = $('#stats-body'), table = $('#stats-table'), empty = $('#stats-empty');
+    updateSortHeaders();
+
+    if (stats.length === 0) { tbody.innerHTML = ''; table.hidden = true; empty.hidden = false; return; }
+    table.hidden = false; empty.hidden = true;
+
+    tbody.innerHTML = stats.map((s, i) => {
+      const fr = s.games ? ((s.first / s.games) * 100).toFixed(1) + '%' : '—';
+      const or = s.games ? ((s.fourth / s.games) * 100).toFixed(1) + '%' : '—';
+      const best = s.games ? s.best.toLocaleString() : '—';
+      return `<tr>
+        <td class="muted">${i + 1}</td>
+        <td class="name-cell">${escapeHtml(s.id)}</td>
+        <td>${s.games}</td>
+        <td class="rate-1">${fr}</td>
+        <td class="rate-4">${or}</td>
+        <td class="score-cell">${best}</td>
+        <td class="score-cell">${s.maxRenchan}</td>
+        <td class="score-cell">${s.maxFirstStreak}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderAll() {
+    renderPlayers();
+    refreshSelects();
+    updateFormHint();
+    updateScoreTotal();
+    renderRecords();
+    renderStats();
+  }
+
+  /* ==================== 事件绑定 ==================== */
+  function bindEvents() {
+    $('#admin-btn').addEventListener('click', () => isAdmin() ? doLogout() : openLogin());
+    $('#login-submit').addEventListener('click', doLogin);
+    $('#login-cancel').addEventListener('click', closeLogin);
+    $('#login-password').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
+
+    $('#login-modal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeLogin();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !$('#login-modal').hidden) closeLogin();
+    });
+
+    $('#refresh-btn').addEventListener('click', async () => { await fetchData(); renderAll(); });
+
+    $('#add-player-btn').addEventListener('click', addPlayer);
+    $('#new-player').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addPlayer(); } });
+    $('#player-chips').addEventListener('click', (e) => {
+      const btn = e.target.closest('button.chip-x');
+      if (btn && isAdmin()) removePlayer(btn.dataset.player);
+    });
+
+    $('#record-form').addEventListener('submit', handleSubmit);
+    $('#cancel-btn').addEventListener('click', resetForm);
+    $('#players-inputs').addEventListener('change', (e) => { if (e.target.matches('select.p-name')) refreshSelectAvailability(); });
+    $('#players-inputs').addEventListener('input', (e) => { if (e.target.matches('.p-score')) updateScoreTotal(); });
+
+    $('#records-box').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-act]');
+      if (!btn || !isAdmin()) return;
+      const id = btn.dataset.id;
+      if (btn.dataset.act === 'edit') startEdit(id);
+      else if (btn.dataset.act === 'del') deleteRecord(id);
+    });
+
+    $('#stats-table thead').addEventListener('click', (e) => {
+      const th = e.target.closest('th.sortable');
+      if (!th) return;
+      const key = th.dataset.sort;
+      if (sortKey === key) {
+        sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortKey = key;
+        sortDir = (key === 'id') ? 'asc' : 'desc';
+      }
+      renderStats();
+    });
+  }
+
+  /* ==================== 初始化 ==================== */
+  async function init() {
+    buildPlayerInputs();
+    resetForm();
+    bindEvents();
+    await refreshSession();
+    await fetchData();
+    renderAll();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
